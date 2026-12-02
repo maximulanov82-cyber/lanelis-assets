@@ -186,16 +186,23 @@
     else if (широко.addListener) широко.addListener(приШирине);
   }
 
-  /* ---------- Дата по-русски ----------
+  /* ---------- Язык страницы ----------
+     Строки скрипта написаны по-русски. На других языках перед app.js грузится
+     assets/i18n/<код>.js и кладёт словарь в window.LANELIS_SITE_STR (ключ —
+     русская строка). Нет перевода — остаётся русский текст. Знак % в строке —
+     место для даты, суммы или имени: порядок слов в языках разный. */
+  var ЯЗЫК = document.documentElement.lang || 'ru';
+  var T = function (s) { var d = window.LANELIS_SITE_STR; return (d && d[s]) || s; };
+
+  /* ---------- Дата на языке страницы ----------
      Одна на обе страницы оплаты. Без неё человеку в лицо смотрит
-     «2026-09-28T22:25:26.146418+00:00». */
-  var МЕСЯЦЫ = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
-                'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+     «2026-09-28T22:25:26.146418+00:00». Год — только если не текущий. */
   var датой = function (когда) {
     var d = когда instanceof Date ? когда : new Date(когда);
     if (isNaN(d)) return '';
-    var год = d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '';
-    return d.getDate() + ' ' + МЕСЯЦЫ[d.getMonth()] + год;
+    var o = { day: 'numeric', month: 'long' };
+    if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
+    try { return d.toLocaleDateString(ЯЗЫК, o).replace(/\s*г\.$/, ''); } catch (e) { return d.toLocaleDateString(); }
   };
 
   /* Прибавляет месяц или год так же, как это делает база: 31 января плюс
@@ -241,7 +248,7 @@
       var блокОтказа = document.querySelector('[data-fail]');
       if (блокОтказа) {
         var номерОтказа = блокОтказа.querySelector('[data-fail-num]');
-        if (номерОтказа) номерОтказа.textContent = 'Заказ № ' + decodeURIComponent(отказ);
+        if (номерОтказа) номерОтказа.textContent = T('Заказ № ') + decodeURIComponent(отказ);
         блокОтказа.hidden = false;
       }
       history.replaceState(null, '', location.pathname + location.hash);
@@ -331,13 +338,13 @@
            сказано дважды — на карточке тарифа и под названием в счёте;
            третий повтор здесь только ломал строку надвое. */
         когда.innerHTML = id === 'forever'
-          ? 'Разовый платёж — продлений не будет.'
-          : 'Доступ до <b>' + датой(конец) + '</b>.';
+          ? T('Разовый платёж — продлений не будет.')
+          : T('Доступ до <b>%</b>.').replace('%', датой(конец));
       }
 
       if (кнопка && !кнопка.disabled) {
         var продление = аккаунт && аккаунт.status === 'active';
-        кнопка.innerHTML = (продление ? 'Продлить за ' : 'Оплатить ') + кн.dataset.sum;
+        кнопка.innerHTML = (продление ? T('Продлить за %') : T('Оплатить %')).replace('%', кн.dataset.sum);
       }
     };
 
@@ -370,7 +377,7 @@
       тарифы.forEach(function (t) { t.disabled = true; });
       if (кнопка) {
         кнопка.disabled = true;
-        кнопка.textContent = 'Покупать больше нечего';
+        кнопка.textContent = T('Покупать больше нечего');
       }
       var строка = где('data-who-state');
       if (строка) { строка.textContent = почему; строка.hidden = false; }
@@ -395,18 +402,17 @@
       var почта = где('data-who-email');
       if (почта) почта.textContent = д.email || '';
 
-      if (д.plan === 'forever') { запретить('У вас бессрочный доступ — покупать больше нечего.'); return; }
+      if (д.plan === 'forever') { запретить(T('У вас бессрочный доступ — покупать больше нечего.')); return; }
 
       var строка = где('data-who-state');
       var текст = '';
       if (д.status === 'active' && д.periodEnd) {
-        текст = 'Подписка активна до <b>' + датой(д.periodEnd)
-              + '</b>. Оплата не обнулит остаток — новый срок прибавится к нему.';
+        текст = T('Подписка активна до <b>%</b>. Оплата не обнулит остаток — новый срок прибавится к нему.').replace('%', датой(д.periodEnd));
       } else if (д.status === 'trialing' && д.trialEnd) {
         var осталось = Math.ceil((new Date(д.trialEnd) - new Date()) / 86400000);
         текст = осталось > 0
-          ? 'Пробный период до <b>' + датой(д.trialEnd) + '</b>. Остаток дней не сгорит — он прибавится к оплаченному сроку.'
-          : 'Пробный период закончился.';
+          ? T('Пробный период до <b>%</b>. Остаток дней не сгорит — он прибавится к оплаченному сроку.').replace('%', датой(д.trialEnd))
+          : T('Пробный период закончился.');
       }
       if (строка && текст) { строка.innerHTML = текст; строка.hidden = false; }
 
@@ -453,7 +459,7 @@
       var было = кнопка.innerHTML;
       кнопка.disabled = true;
       кнопка.setAttribute('aria-busy', 'true');
-      кнопка.textContent = 'Готовим оплату…';
+      кнопка.textContent = T('Готовим оплату…');
 
       fetch('/api/checkout', {
         method: 'POST',
@@ -467,16 +473,16 @@
           кнопка.innerHTML = было;
           кнопка.removeAttribute('aria-busy');
           сказать(
-            о.д.error === 'already-forever' ? 'У вас уже бессрочный доступ — платить не за что.' :
-            о.д.error === 'bad-email' ? 'Проверьте почту: кажется, в адресе опечатка.' :
-            'Не удалось начать оплату. Попробуйте ещё раз или напишите на support@lanelisapp.com.'
+            о.д.error === 'already-forever' ? T('У вас уже бессрочный доступ — платить не за что.') :
+            о.д.error === 'bad-email' ? T('Проверьте почту: кажется, в адресе опечатка.') :
+            T('Не удалось начать оплату. Попробуйте ещё раз или напишите на support@lanelisapp.com.')
           );
         })
         .catch(function () {
           кнопка.disabled = false;
           кнопка.innerHTML = было;
           кнопка.removeAttribute('aria-busy');
-          сказать('Нет связи с сервером. Проверьте интернет и попробуйте снова.');
+          сказать(T('Нет связи с сервером. Проверьте интернет и попробуйте снова.'));
         });
     });
   }
@@ -492,7 +498,7 @@
       setTimeout(function () {
         if (document.hidden) return;               // вкладка всё-таки закрылась
         назад.disabled = true;
-        назад.textContent = 'Закройте вкладку — Lanelis откроется в новой';
+        назад.textContent = T('Закройте вкладку — Lanelis откроется в новой');
       }, 120);
     });
   }
@@ -535,14 +541,14 @@
       var ждёт = null;
       var подтвердить = function () {
         кнК.classList.add('ok');
-        кнК.setAttribute('aria-label', 'Номер заказа скопирован');
-        кнК.setAttribute('title', 'Номер заказа скопирован');
-        if (сказано) сказано.textContent = 'Номер заказа скопирован';
+        кнК.setAttribute('aria-label', T('Номер заказа скопирован'));
+        кнК.setAttribute('title', T('Номер заказа скопирован'));
+        if (сказано) сказано.textContent = T('Номер заказа скопирован');
         clearTimeout(ждёт);
         ждёт = setTimeout(function () {
           кнК.classList.remove('ok');
-          кнК.setAttribute('aria-label', 'Скопировать номер заказа');
-          кнК.setAttribute('title', 'Скопировать номер заказа');
+          кнК.setAttribute('aria-label', T('Скопировать номер заказа'));
+          кнК.setAttribute('title', T('Скопировать номер заказа'));
           if (сказано) сказано.textContent = '';
         }, 1600);
       };
@@ -568,33 +574,31 @@
     var попыток = 0;
     var спросить = function () {
       if (!номер) {
-        вПоле('h', 'Оплата принята');
-        вПоле('sub', 'Номер заказа не передан. Если доступ не появится, напишите нам — найдём платёж по почте.');
+        вПоле('h', T('Оплата принята'));
+        вПоле('sub', T('Номер заказа не передан. Если доступ не появится, напишите нам — найдём платёж по почте.'));
         return;
       }
       fetch('/api/order?n=' + encodeURIComponent(номер))
         .then(function (r) { return r.json(); })
         .then(function (д) {
           if (д.planName) вПоле('plan', д.planName);
-          if (д.amount) вПоле('sum', д.amount.toLocaleString('ru-RU') + ' ₽');
+          if (д.amount) вПоле('sum', д.amount.toLocaleString(ЯЗЫК) + ' ₽');
 
           if (д.status === 'paid') {
-            вПоле('h', д.periodEnd ? 'Доступ открыт до ' + датой(д.periodEnd) : 'Бессрочный доступ открыт');
-            вПоле('sub', 'Всё готово. Расширение подхватит подписку при следующем открытии вкладки.');
-            вПоле('till', д.periodEnd ? 'до ' + датой(д.periodEnd) : 'без ограничения срока');
+            вПоле('h', д.periodEnd ? T('Доступ открыт до %').replace('%', датой(д.periodEnd)) : T('Бессрочный доступ открыт'));
+            вПоле('sub', T('Всё готово. Расширение подхватит подписку при следующем открытии вкладки.'));
+            вПоле('till', д.periodEnd ? T('до %').replace('%', датой(д.periodEnd)) : T('без ограничения срока'));
             return;
           }
           if (++попыток < 15) { setTimeout(спросить, 2000); return; }
-          вПоле('h', 'Оплата принята');
-          вПоле('sub', 'Доступ откроется в течение нескольких минут. Если этого не случится — '
-                     + 'напишите нам и назовите номер заказа.');
+          вПоле('h', T('Оплата принята'));
+          вПоле('sub', T('Доступ откроется в течение нескольких минут. Если этого не случится — напишите нам и назовите номер заказа.'));
           сдаться();
         })
         .catch(function () {
           if (++попыток < 15) { setTimeout(спросить, 2000); return; }
-          вПоле('h', 'Оплата принята');
-          вПоле('sub', 'Не удалось получить подробности заказа. Доступ это не отменяет — '
-                     + 'откройте новую вкладку. Если его нет, напишите нам номер заказа.');
+          вПоле('h', T('Оплата принята'));
+          вПоле('sub', T('Не удалось получить подробности заказа. Доступ это не отменяет — откройте новую вкладку. Если его нет, напишите нам номер заказа.'));
           сдаться();
         });
     };
@@ -753,7 +757,7 @@
         var btn = pick.querySelector('.fpick__btn');
         var hid = pick.querySelector('input[type="hidden"]');
         var ph  = pick.querySelector('.fpick__lbl');
-        if (val) val.textContent = (ph && ph.getAttribute('data-ph')) || 'Выберите тему';
+        if (val) val.textContent = (ph && ph.getAttribute('data-ph')) || T('Выберите тему');
         if (btn) btn.classList.remove('has');
         if (hid) hid.value = '';
         [].forEach.call(pick.querySelectorAll('button[role="option"]'), function (o) {
@@ -851,11 +855,11 @@
       var val = function (n) { var el = f.querySelector('[name="' + n + '"]'); return el ? el.value.trim() : ''; };
       var picked = f.querySelector('[data-att-input]');
       var names = picked && picked.files ? [].map.call(picked.files, function (x) { return x.name; }) : [];
-      var topic = val('topic') || 'Обращение';
-      var body = 'Имя: ' + (val('name') || '—')
-               + '\nПочта для ответа: ' + (val('email') || '—')
+      var topic = val('topic') || T('Обращение');
+      var body = T('Имя: ') + (val('name') || '—')
+               + '\n' + T('Почта для ответа: ') + (val('email') || '—')
                + '\n\n' + (val('message') || '')
-               + (names.length ? '\n\nПрилагаю: ' + names.join(', ') : '');
+               + (names.length ? '\n\n' + T('Прилагаю: ') + names.join(', ') : '');
       window.location.href = 'mailto:' + to
         + '?subject=' + encodeURIComponent('Lanelis · ' + topic)
         + '&body=' + encodeURIComponent(body);
@@ -876,9 +880,9 @@
     if (!input || !list) return;
 
     var size = function (b) {
-      return b < 1024 ? b + ' Б'
-           : b < 1024 * 1024 ? Math.round(b / 1024) + ' КБ'
-           : (b / 1048576).toFixed(1).replace('.', ',') + ' МБ';
+      return b < 1024 ? b + T(' Б')
+           : b < 1024 * 1024 ? Math.round(b / 1024) + T(' КБ')
+           : (b / 1048576).toFixed(1).replace('.', T(',')) + T(' МБ');
     };
     var draw = function () {
       list.innerHTML = '';
@@ -888,7 +892,7 @@
         var sz = document.createElement('span'); sz.className = 'sz'; sz.textContent = size(file.size);
         var x = document.createElement('button');
         x.type = 'button'; x.className = 'x'; x.textContent = '✕';
-        x.setAttribute('aria-label', 'Убрать ' + file.name);
+        x.setAttribute('aria-label', T('Убрать %').replace('%', file.name));
         x.addEventListener('click', function () {
           /* FileList менять нельзя — пересобираем через DataTransfer */
           var dt = new DataTransfer();
