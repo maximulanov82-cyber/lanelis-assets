@@ -290,10 +290,37 @@
       if (поле) поле.addEventListener('input', снятьЖалобу);
     })();
 
+    /* Карточка заказа меняет высоту плавно, как карточки в расширении:
+       замеряем блок до и после правки и тянем между ними. */
+    var тихо = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var ход = { duration: 260, easing: 'cubic-bezier(.2,0,0,1)' };
+    var плавно = function (блок, правка) {
+      var было = блок.offsetHeight;
+      правка();
+      var стало = блок.offsetHeight;
+      if (было === стало || тихо.matches) return;
+      блок.animate([{ height: было + 'px', overflow: 'hidden' }, { height: стало + 'px', overflow: 'hidden' }], ход);
+    };
+
+    /* Ошибка раскрывается из нуля и сворачивается в ноль, а не выпрыгивает.
+       Прежний ход отменяем: иначе его конец спрятал бы новое сообщение. */
+    var ходОшибки = null;
+    /* Почта и Telegram в тексте (в любом переводе пишутся одинаково) — ссылками. */
     var сказать = function (текст) {
       if (!ошибка) return;
-      ошибка.textContent = текст || '';
-      ошибка.hidden = !текст;
+      var вкл = !!текст;
+      if (вкл) ошибка.innerHTML = текст
+        .replace('support@lanelisapp.com', '<a href="mailto:support@lanelisapp.com">support@lanelisapp.com</a>')
+        .replace('@Lanelis_Support', '<a href="https://t.me/Lanelis_Support" target="_blank" rel="noopener">@Lanelis_Support</a>');
+      if (ходОшибки) ходОшибки.cancel();
+      if (ошибка.hidden === !вкл) return;
+      ошибка.hidden = false;
+      if (тихо.matches) { ошибка.hidden = !вкл; return; }
+      var с = getComputedStyle(ошибка);
+      var открыто = { height: ошибка.offsetHeight + 'px', marginTop: с.marginTop, paddingTop: с.paddingTop, paddingBottom: с.paddingBottom, opacity: 1, overflow: 'hidden' };
+      var закрыто = { height: '0px', marginTop: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0, overflow: 'hidden' };
+      ходОшибки = ошибка.animate(вкл ? [закрыто, открыто] : [открыто, закрыто], ход);
+      ходОшибки.onfinish = function () { ходОшибки = null; if (!вкл) ошибка.hidden = true; };
     };
 
     /* Отсчёт нового срока идёт от самой поздней из дат: сегодня, конец
@@ -383,7 +410,7 @@
       if (строка) { строка.textContent = почему; строка.hidden = false; }
     };
 
-    var показать = function (д) {
+    var заполнить = function (д) {
       аккаунт = д;
       var ждём = где('data-who-wait');
       var счёт = где('data-who-acct');
@@ -417,6 +444,10 @@
       if (строка && текст) { строка.innerHTML = текст; строка.hidden = false; }
 
       обновить(выбранный());
+    };
+    var показать = function (д) {
+      var блок = где('data-who');
+      if (блок) плавно(блок, function () { заполнить(д); }); else заполнить(д);
     };
 
     fetch('/api/state', {
@@ -475,7 +506,7 @@
           сказать(
             о.д.error === 'already-forever' ? T('У вас уже бессрочный доступ — платить не за что.') :
             о.д.error === 'bad-email' ? T('Проверьте почту: кажется, в адресе опечатка.') :
-            T('Не удалось начать оплату. Попробуйте ещё раз или напишите на support@lanelisapp.com.')
+            T('Не удалось начать оплату. Попробуйте ещё раз или напишите на support@lanelisapp.com либо в Telegram @Lanelis_Support.')
           );
         })
         .catch(function () {
