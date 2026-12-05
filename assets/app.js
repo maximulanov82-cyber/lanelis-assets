@@ -939,48 +939,136 @@
     form.addEventListener('reset', function () { setTimeout(function () { input.value = ''; draw(); }, 0); });
   });
 
-  /* ---------- Витрина снимков: лента + стрелки + крупный просмотр ---------- */
+  /* ---------- Витрина снимков: лента по кругу + точки + сама листается ----------
+     Бесконечность — три копии набора подряд: человек всегда в средней, а когда
+     прокрутка останавливается в крайней, лента без анимации перескакивает на то же
+     место средней. Копии скрыты от читалки и клавиатуры, крупный просмотр по ним
+     открывает тот же снимок.
+     Сама листается раз в 6 секунд. Пауза — пока над лентой курсор или в ней фокус,
+     пока она вне экрана или вкладка скрыта; совсем перестаёт, как только человек
+     листает сам (точка, свайп, колесо). При «меньше движения» не листается. */
   var shots = document.getElementById('shots');
   if (shots) {
     var cards = [].slice.call(shots.querySelectorAll('.shot'));
-    var prev = document.getElementById('shotPrev');
-    var next = document.getElementById('shotNext');
+    var dots = document.getElementById('shotDots');
+    var rail = document.getElementById('shotRail');
 
     var stepW = function () {
       if (!cards[0]) return 0;
       var gap = parseFloat(getComputedStyle(shots).columnGap || getComputedStyle(shots).gap) || 0;
       return cards[0].getBoundingClientRect().width + gap;
     };
-    var maxScroll = function () { return shots.scrollWidth - shots.clientWidth; };
-
-    var updateArrows = function () {
-      var max = Math.max(0, maxScroll());
-      var canScroll = max > 2;
-      if (prev) {
-        prev.hidden = !canScroll;
-        prev.disabled = shots.scrollLeft <= 2;
-      }
-      if (next) {
-        next.hidden = !canScroll;
-        next.disabled = shots.scrollLeft >= max - 2;
-      }
+    var кругом = false;
+    var прыгнуть = function (x) {
+      shots.style.scrollBehavior = 'auto';
+      shots.scrollLeft = x;
+      shots.style.scrollBehavior = '';
+    };
+    /* Не влезающих снимков нет — листать нечего: ни копий, ни точек. */
+    var собрать = function () {
+      var лишние = shots.scrollWidth - shots.clientWidth > 2;
+      if (!лишние || кругом) return;
+      кругом = true;
+      var копия = function (card) {
+        var c = card.cloneNode(true);
+        c.setAttribute('aria-hidden', 'true');
+        c.querySelectorAll('button').forEach(function (b) { b.tabIndex = -1; });
+        return c;
+      };
+      var перед = document.createDocumentFragment();
+      cards.forEach(function (card) { перед.appendChild(копия(card)); shots.appendChild(копия(card)); });
+      shots.insertBefore(перед, cards[0]);
+      прыгнуть(cards.length * stepW());
+    };
+    var вСередину = function () {
+      var набор = cards.length * stepW();
+      if (!кругом || !набор) return;
+      var x = shots.scrollLeft;
+      if (x < набор * 0.5) прыгнуть(x + набор);
+      else if (x >= набор * 1.5) прыгнуть(x - набор);
     };
     var move = function (direction) {
       var step = stepW();
       if (!step) return;
       var index = Math.round(shots.scrollLeft / step) + direction;
-      shots.scrollTo({ left: Math.max(0, Math.min(index * step, maxScroll())), behavior: 'smooth' });
+      shots.scrollTo({ left: index * step, behavior: 'smooth' });
     };
-    if (prev) prev.addEventListener('click', function () { move(-1); });
-    if (next) next.addEventListener('click', function () { move(1); });
+    var текущий = function () {
+      var n = cards.length;
+      return ((Math.round(shots.scrollLeft / stepW()) % n) + n) % n;
+    };
+    var отметить = function () {
+      if (!dots || dots.hidden) return;
+      var i = текущий();
+      [].forEach.call(dots.children, function (d, k) { d.setAttribute('aria-current', k === i ? 'true' : 'false'); });
+    };
+    /* К выбранному снимку — ближайшим путём, через край круга, если так короче. */
+    var к = function (i) {
+      var n = cards.length;
+      var base = Math.round(shots.scrollLeft / stepW());
+      var d = ((i - base) % n + n) % n;
+      if (d > n / 2) d -= n;
+      move(d);
+    };
 
-    var arrowFrame = 0;
+    var сам = { стоп: false, наведено: false, фокус: false, виден: true };
+    var автоТаймер = 0;
+    var дальше = function () {
+      clearTimeout(автоТаймер);
+      if (сам.стоп || !кругом || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      автоТаймер = setTimeout(function () {
+        if (!(сам.наведено || сам.фокус || !сам.виден || document.hidden)) move(1);
+        дальше();
+      }, 6000);
+    };
+    var сброс = function () { сам.стоп = true; clearTimeout(автоТаймер); };
+
+    ['pointerdown', 'wheel', 'keydown'].forEach(function (t) { shots.addEventListener(t, сброс, { passive: true }); });
+    if (rail) {
+      rail.addEventListener('mouseenter', function () { сам.наведено = true; });
+      rail.addEventListener('mouseleave', function () { сам.наведено = false; });
+      rail.addEventListener('focusin', function () { сам.фокус = true; });
+      rail.addEventListener('focusout', function () { сам.фокус = false; });
+      if ('IntersectionObserver' in window) new IntersectionObserver(function (e) { сам.виден = e[0].isIntersecting; }).observe(rail);
+    }
+    var строитьТочки = function () {
+      if (!dots || !кругом || dots.children.length) return;
+      cards.forEach(function (card, i) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('aria-label', card.getAttribute('aria-label'));
+        b.addEventListener('click', function () { сброс(); к(i); });
+        dots.appendChild(b);
+      });
+      dots.hidden = false;
+      отметить();
+      дальше();
+    };
+    var кадр = 0;
     shots.addEventListener('scroll', function () {
-      if (arrowFrame) return;
-      arrowFrame = requestAnimationFrame(function () { arrowFrame = 0; updateArrows(); });
+      if (кадр) return;
+      кадр = requestAnimationFrame(function () { кадр = 0; отметить(); });
     }, { passive: true });
-    window.addEventListener('resize', updateArrows);
-    updateArrows();
+
+    if ('onscrollend' in window) shots.addEventListener('scrollend', вСередину);
+    else {
+      var покой = 0;
+      shots.addEventListener('scroll', function () {
+        clearTimeout(покой);
+        покой = setTimeout(вСередину, 150);
+      }, { passive: true });
+    }
+    /* Ширина снимка зависит от окна: держим тот же снимок первым. */
+    window.addEventListener('resize', function () {
+      собрать();
+      строитьТочки();
+      if (!кругом) return;
+      var step = stepW();
+      var n = cards.length;
+      прыгнуть((n + ((Math.round(shots.scrollLeft / step) % n) + n) % n) * step);
+    });
+    собрать();
+    строитьТочки();
 
     var viewer = document.getElementById('shotViewer');
     var viewerImg = document.getElementById('shotViewerImg');
@@ -998,8 +1086,6 @@
       viewerImg.src = source.currentSrc || source.src;
       viewerImg.alt = source.alt;
       viewerCaption.textContent = source.alt;
-      if (viewerPrev) viewerPrev.disabled = activeShot === 0;
-      if (viewerNext) viewerNext.disabled = activeShot === cards.length - 1;
     };
     var openViewer = function (index, opener) {
       if (!viewer) return;
@@ -1019,13 +1105,13 @@
       returnFocus = null;
     };
     var stepViewer = function (direction) {
-      activeShot = Math.max(0, Math.min(activeShot + direction, cards.length - 1));
+      activeShot = (activeShot + direction + cards.length) % cards.length;
       drawViewer();
     };
 
-    cards.forEach(function (card, index) {
-      var opener = card.querySelector('[data-shot-open]');
-      if (opener) opener.addEventListener('click', function () { openViewer(index, opener); });
+    shots.addEventListener('click', function (event) {
+      var opener = event.target.closest('[data-shot-open]');
+      if (opener) openViewer(+opener.getAttribute('data-shot-open'), opener);
     });
     if (viewer) {
       viewer.querySelectorAll('[data-shot-close]').forEach(function (button) {

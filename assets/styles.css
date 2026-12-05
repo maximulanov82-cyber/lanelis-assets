@@ -507,13 +507,14 @@ body.pay #bg::after{display:none}
 .hero .row{justify-content:center}
 
 /* ============================================================
-   ВИТРИНА СНИМКОВ — чистая лента со стрелками по краям.
-   Маска-туман снята полностью: во время прокрутки ни один снимок
-   не размывается и не выцветает. На телефоне остаётся обычный свайп.
+   ВИТРИНА СНИМКОВ — лента по кругу: три снимка целиком, без
+   обрезанных соседей по краям. Стрелок нет: лента листается сама,
+   по точкам и свайпом. Маска-туман снята: ни один снимок
+   не размывается и не выцветает.
    ============================================================ */
-.shotrail{position:relative}
 .shots{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;
-  scroll-behavior:smooth;scrollbar-width:none;-ms-overflow-style:none;padding:2px 0}
+  scroll-behavior:smooth;scrollbar-width:none;-ms-overflow-style:none;
+  padding:2px 0}
 .shots::-webkit-scrollbar{display:none}
 /* три карточки влезают в колонку целиком, обрыва у края нет;
    листать нужно только ради четвёртой и пятой. Зазор 16 px,
@@ -896,24 +897,25 @@ body.pay #bg::after{display:none}
 .nb{white-space:nowrap}
 
 @media (max-width:560px){.sheet{padding:var(--sp-3)}.sheet__win{max-height:calc(100dvh - 24px)}}
-.shotnav,.shotviewer__nav,.shotviewer__close{display:grid;place-items:center;
+.shotviewer__nav,.shotviewer__close{display:grid;place-items:center;
   width:44px;height:44px;border-radius:13px;color:var(--text);
   background:rgba(23,26,28,.78);border:1px solid rgba(255,255,255,.14);
   box-shadow:0 16px 36px -18px rgba(0,0,0,.9),inset 0 1px rgba(255,255,255,.08);
   backdrop-filter:blur(14px) saturate(1.1);
   transition:background var(--t-sm),border-color var(--t-sm),opacity var(--t-sm),transform var(--t-sm)}
-.shotnav svg,.shotviewer__nav svg,.shotviewer__close svg{width:21px;height:21px}
-.shotnav{position:absolute;top:50%;z-index:3;transform:translateY(-50%)}
-.shotnav--prev{left:clamp(8px,1.2vw,16px)}
-.shotnav--next{right:clamp(8px,1.2vw,16px)}
-.shotnav[hidden]{display:none}
-.shotnav:disabled{opacity:0;visibility:hidden;pointer-events:none}
+.shotviewer__nav svg,.shotviewer__close svg{width:21px;height:21px}
+/* Точки под лентой — какой снимок первый; активная вытянута и в акценте. */
+.shotdots{display:flex;gap:7px;justify-content:center;margin-top:clamp(20px,2.4vw,28px)}
+.shotdots[hidden]{display:none}
+.shotdots button{width:8px;height:8px;border-radius:99px;background:var(--outline);flex:none;
+  transition:width var(--t-md) var(--e-move),background var(--t-sm)}
+.shotdots button:hover{background:var(--text-mute)}
+.shotdots button[aria-current="true"]{width:26px;background:var(--accent)}
 .shotviewer__nav:disabled{opacity:.28;pointer-events:none}
 @media (hover:hover){
-  .shotnav:not(:disabled):hover,.shotviewer__nav:not(:disabled):hover,.shotviewer__close:hover{
+  .shotviewer__nav:not(:disabled):hover,.shotviewer__close:hover{
     background:rgba(42,47,51,.92);border-color:color-mix(in srgb,var(--accent) 45%,rgba(255,255,255,.14))}
 }
-.shotnav:not(:disabled):active{transform:translateY(-50%) scale(.96)}
 
 /* Полноэкранный просмотр не размывает сам снимок: затемняется только фон. */
 body.shotview-open{overflow:hidden}
@@ -935,7 +937,6 @@ body.shotview-open{overflow:hidden}
 .shotviewer__nav:not(:disabled):active,.shotviewer__close:active{transform:scale(.96)}
 .shotviewer__nav:not(:disabled):active{transform:translateY(-50%) scale(.96)}
 @media (max-width:640px){
-  .shotnav{width:40px;height:40px;border-radius:12px}
   .shotviewer{padding:12px}
   .shotviewer__panel{height:calc(100dvh - 24px);padding:54px 0 58px}
   .shotviewer__close{right:0;top:0}
