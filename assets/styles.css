@@ -201,7 +201,7 @@ ul,ol{padding:0;list-style:none}
 html{color-scheme:light dark;overflow-y:scroll}
 
 #bg{position:fixed;inset:0;z-index:-2;
-  background:url("bg.jpg?v=3c1ac725") center/cover no-repeat fixed var(--canvas)}
+  background:url("bg.jpg") center/cover no-repeat fixed var(--canvas)}
 #bg::after{content:"";position:absolute;inset:0;background:rgba(6,8,11,.38)}
 
 /* Фон страниц оплаты: обоев нет — тёмная плоскость и живой свет.
@@ -326,7 +326,7 @@ body.pay #bg::after{display:none}
 /* Внутри самого сайта знак всегда чистый, без подложки. Стеклянная плитка
    принадлежит только favicon во вкладке браузера и сюда не переносится. */
 .brandbtn i b{display:block;width:32px;height:32px;
-  background:url("znak.png?v=7484d741") center/contain no-repeat}
+  background:url("znak.png") center/contain no-repeat}
 
 /* РЕЙЛ ПРОСТРАНСТВ = разделы сайта. Значения из .sp-rail/.sp-tab расширения:
    плашка pad 4 / радиус 12 / --s-board; вкладка 30px, padding 0 12, радиус 8;
@@ -1314,7 +1314,7 @@ h3{font-size:var(--fs-h3);font-weight:var(--fw-semi);letter-spacing:var(--ls-tit
 
 .paybrand i{display:block;flex:none;font-style:normal}
 .paybrand i b{display:block;width:40px;height:40px;
-  background:url("znak.png?v=7484d741") center/contain no-repeat}
+  background:url("znak.png") center/contain no-repeat}
 /* Набор ровно тот же, что у заголовков остальных страниц сайта: та же
    разрядка и то же междустрочие. Своя разрядка «для крупного» делала
    надпись плотнее соседей — она и читалась как чужая.
@@ -1747,7 +1747,7 @@ h3{font-size:var(--fs-h3);font-weight:var(--fw-semi);letter-spacing:var(--ls-tit
   font-weight:var(--fw-semi);line-height:var(--lh-title);letter-spacing:var(--ls-title)}
 .brand i{display:block;flex:none;font-style:normal}
 .brand i b{display:block;width:22px;height:22px;
-  background:url("znak.png?v=7484d741") center/contain no-repeat}
+  background:url("znak.png") center/contain no-repeat}
 @media (max-width:860px){.foot__cols{grid-template-columns:1fr 1fr}}
 @media (max-width:520px){.foot__cols{grid-template-columns:1fr}}
 
